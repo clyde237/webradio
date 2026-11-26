@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.next-dev/
+dist/
+build/
+.env
+.env.local
+*.log
+.DS_Store
+.tmp/
+infra/data/
