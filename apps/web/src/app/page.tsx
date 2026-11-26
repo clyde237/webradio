@@ -1,59 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Headphones, Heart, Play, Radio, Search, Sparkles } from "lucide-react";
+import { ArrowRight, Heart, Play, Radio } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/context/auth-context";
 import { usePlayer } from "@/context/player-context";
-
-interface PublicChannel {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  category: string;
-  streamUrl: string;
-  isLiveNow: boolean;
-  isFollowed: boolean;
-}
-
-interface RecentEpisode {
-  id: string;
-  title: string;
-  description: string;
-  durationSec: number;
-  channelSlug: string;
-  channelName: string;
-  showTitle: string | null;
-}
-
-function formatDuration(sec: number): string {
-  if (!sec || sec <= 0) return "Replay";
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
+import {
+  DAILY_SCHEDULE_BLOCKS,
+  fetchFlagshipStation,
+  FLAGSHIP_STATION_SLUG,
+  type FlagshipStation,
+} from "@/lib/station";
+import { ReplayCard, type ReplayCardItem } from "@/components/replay-card";
 
 export default function HomePage() {
   const { user, accessToken } = useAuth();
-  const { playLive, playEpisode } = usePlayer();
-  const [channels, setChannels] = useState<PublicChannel[]>([]);
-  const [episodes, setEpisodes] = useState<RecentEpisode[]>([]);
-  const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
+  const { playLive } = usePlayer();
+  const [station, setStation] = useState<FlagshipStation | null>(null);
+  const [episodes, setEpisodes] = useState<ReplayCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      apiFetch<{ channels: PublicChannel[] }>("/channels", { accessToken }),
-      apiFetch<{ episodes: RecentEpisode[] }>("/episodes"),
+      fetchFlagshipStation(accessToken).catch(() => null),
+      apiFetch<{ episodes: ReplayCardItem[] }>("/episodes"),
     ])
-      .then(([chRes, epRes]) => {
+      .then(([stationData, epRes]) => {
         if (!active) return;
-        setChannels(chRes.channels);
+        setStation(stationData);
         setEpisodes(epRes.episodes);
       })
       .catch((err) => {
@@ -69,47 +46,26 @@ export default function HomePage() {
     };
   }, [accessToken]);
 
-  const categories = useMemo(() => {
-    const unique = new Set(channels.map((c) => c.category).filter(Boolean));
-    return Array.from(unique);
-  }, [channels]);
+  const currentSlot = DAILY_SCHEDULE_BLOCKS[0];
+  const fallbackStreamUrl =
+    station?.streamUrl ??
+    `${process.env.NEXT_PUBLIC_STREAM_BASE_URL ?? "http://localhost:8000"}/radio/${FLAGSHIP_STATION_SLUG}`;
 
-  const filteredChannels = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return channels.filter((c) => {
-      const matchCat =
-        selectedCategory === "all" || c.category === selectedCategory;
-      const matchText =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.category.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q);
-      return matchCat && matchText;
-    });
-  }, [channels, query, selectedCategory]);
-
-  const filteredEpisodes = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return episodes;
-    return episodes.filter(
-      (e) =>
-        e.title.toLowerCase().includes(q) ||
-        e.channelName.toLowerCase().includes(q) ||
-        (e.showTitle ?? "").toLowerCase().includes(q)
-    );
-  }, [episodes, query]);
-
-  const featuredLive = channels.find((c) => c.isLiveNow) ?? channels[0];
-
-  async function toggleFollow(slug: string) {
-    if (!accessToken) return;
+  async function handleFollowToggle() {
+    if (!station || !accessToken) return;
     try {
       const res = await apiFetch<{ followed: boolean }>(
-        `/channels/${slug}/follow`,
+        `/channels/${station.slug}/follow`,
         { method: "POST", accessToken }
       );
-      setChannels((prev) =>
-        prev.map((c) => (c.slug === slug ? { ...c, isFollowed: res.followed } : c))
+      setStation((prev) =>
+        prev
+          ? {
+              ...prev,
+              isFollowed: res.followed,
+              followersCount: prev.followersCount + (res.followed ? 1 : -1),
+            }
+          : null
       );
     } catch {
       // ignore
@@ -118,7 +74,7 @@ export default function HomePage() {
 
   return (
     <div>
-      {/* Hero Banner inspired by Charte Page 5 */}
+      {/* 1. Single-Radio Live Hero Spread (inspired by FIP / KEXP / Radio Nova) */}
       <section className="hero-banner" aria-labelledby="main-heading">
         <svg
           className="hero-wave-bg"
@@ -134,112 +90,98 @@ export default function HomePage() {
 
         <div style={{ position: "relative", zIndex: 2 }}>
           <div style={{ marginBlockEnd: "0.75rem" }}>
-            <span className="badge" style={{ background: "rgb(255 255 255 / 0.18)", color: "#FFFFFF" }}>
+            <span
+              className="badge"
+              style={{ background: "rgb(255 255 255 / 0.18)", color: "#FFFFFF" }}
+            >
               <span className="live-dot" aria-hidden="true" />
-              Plateforme webradio multi-chaînes
+              À L’ANTENNE MAINTENANT · 24/7
             </span>
           </div>
           <h1 id="main-heading" tabIndex={-1}>
             La webradio qui vous connecte
           </h1>
           <p>
-            Écoutez les émissions en direct, échangez avec vos chaînes favorites et retrouvez chaque replay à tout moment.
+            Écoutez eco-live en direct à tout moment, explorez la grille des émissions et retrouvez chaque replay en qualité Standard ou Éco.
           </p>
           <div className="hero-actions">
-            {featuredLive ? (
-              <button
-                type="button"
-                className="btn btn-hero-white"
-                onClick={() =>
-                  playLive({
-                    id: featuredLive.id,
-                    channelName: featuredLive.name,
-                    channelSlug: featuredLive.slug,
-                    streamUrl: featuredLive.streamUrl,
-                  })
-                }
-              >
-                <Play size={18} fill="currentColor" aria-hidden="true" />
-                Écouter en direct
-              </button>
-            ) : (
-              <Link href="/channels/demo-fm" className="btn btn-hero-white">
-                <Play size={18} fill="currentColor" aria-hidden="true" />
-                Écouter en direct
-              </Link>
-            )}
-            <Link href="/plans" className="btn btn-hero-outline">
-              <Sparkles size={18} aria-hidden="true" />
-              Lancer ma chaîne
+            <button
+              type="button"
+              className="btn btn-hero-white"
+              onClick={() =>
+                playLive({
+                  id: station?.id ?? "eco-live-main",
+                  channelName: "eco-live",
+                  channelSlug: station?.slug ?? FLAGSHIP_STATION_SLUG,
+                  streamUrl: fallbackStreamUrl,
+                })
+              }
+            >
+              <Play size={18} fill="currentColor" aria-hidden="true" />
+              Écouter en direct
+            </button>
+            <Link href="/direct" className="btn btn-hero-outline">
+              <Radio size={18} aria-hidden="true" />
+              Ouvrir le studio live
             </Link>
           </div>
         </div>
 
-        <div className="hero-visual" aria-hidden="true">
-          <img
-            src="/brand/eco-live-mark-white.svg"
-            alt=""
-            className="hero-watermark"
-            width={180}
-            height={180}
-          />
-        </div>
-      </section>
+        <div className="hero-visual">
+          <div className="hero-onair-card">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+              <span className="badge badge-live">
+                <span className="live-dot" aria-hidden="true" />
+                EN DIRECT
+              </span>
+              <span className="caption" style={{ fontWeight: 600 }}>
+                128 kbps MP3
+              </span>
+            </div>
 
-      {/* Search & Filter Toolbar (Charte Page 4) */}
-      <search>
-        <form
-          role="search"
-          onSubmit={(e) => e.preventDefault()}
-          className="search-toolbar"
-        >
-          <div className="field">
-            <label htmlFor="discover-search">Rechercher une radio ou une émission</label>
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              <Search
-                size={18}
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  insetInlineStart: "0.9rem",
-                  color: "var(--gray-neutral)",
-                  pointerEvents: "none",
-                }}
-              />
-              <input
-                id="discover-search"
-                name="q"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="search"
-                placeholder="Rechercher une radio, une émission…"
-                style={{ inlineSize: "100%", paddingInlineStart: "2.5rem" }}
+            <h2>{currentSlot.title}</h2>
+            <p>{currentSlot.host}</p>
+
+            <div className="schedule-progress-track" aria-hidden="true">
+              <div
+                className="schedule-progress-fill"
+                style={{ inlineSize: `${currentSlot.progressPct ?? 50}%` }}
               />
             </div>
-          </div>
 
-          <div className="field" style={{ flex: "0 1 16rem" }}>
-            <label htmlFor="category-filter">Catégorie</label>
-            <select
-              id="category-filter"
-              name="category"
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-            >
-              <option value="all">Toutes les radios</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap", paddingBlockStart: "0.25rem" }}>
+              <span className="caption">{currentSlot.timeRange}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                {user && station && (
+                  <button
+                    type="button"
+                    className="btn btn-subtle"
+                    style={{ minBlockSize: 40, padding: "0.35rem 0.75rem", fontSize: "0.875rem" }}
+                    aria-pressed={station.isFollowed}
+                    onClick={handleFollowToggle}
+                  >
+                    <Heart
+                      size={15}
+                      fill={station.isFollowed ? "#F11717" : "none"}
+                      color="#F11717"
+                      aria-hidden="true"
+                    />
+                    {station.isFollowed ? "Suivie" : "Suivre"}
+                  </button>
+                )}
+                <Link
+                  href="/emissions"
+                  className="btn btn-ghost"
+                  style={{ minBlockSize: 40, padding: "0.35rem 0.65rem", fontSize: "0.875rem" }}
+                >
+                  Grille du jour
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
           </div>
-        </form>
-      </search>
+        </div>
+      </section>
 
       {error && (
         <div className="alert-banner" role="alert" style={{ marginBlockEnd: "1.5rem" }}>
@@ -247,135 +189,71 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Live Channels */}
-      <section id="radios" style={{ marginBlockEnd: "3rem" }}>
+      {/* 2. Now / Next Schedule Strip */}
+      <section style={{ marginBlockEnd: "3rem" }} aria-labelledby="schedule-heading">
         <div className="section-header">
           <div className="section-title-accent">
             <span className="section-bar" aria-hidden="true" />
-            <h2 style={{ margin: 0 }}>Chaînes en diffusion</h2>
+            <h2 id="schedule-heading" style={{ margin: 0 }}>
+              À l’antenne &amp; À suivre aujourd’hui
+            </h2>
           </div>
-          <span className="caption">
-            {filteredChannels.length} chaîne{filteredChannels.length > 1 ? "s" : ""} disponible{filteredChannels.length > 1 ? "s" : ""}
-          </span>
+          <Link href="/emissions" className="btn btn-ghost" style={{ minBlockSize: 40, padding: "0.35rem 0.75rem" }}>
+            Toute la grille des émissions
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
 
-        {loading ? (
-          <p className="muted">Chargement des chaînes…</p>
-        ) : filteredChannels.length === 0 ? (
-          <div className="card">
-            <p className="muted" style={{ margin: 0 }}>
-              Aucune chaîne ne correspond à votre recherche.
-            </p>
-          </div>
-        ) : (
-          <div className="grid-cards">
-            {filteredChannels.map((ch) => (
-              <article key={ch.id} className="media-card">
-                <div className="media-card-cover">
-                  <div className="media-card-wave" aria-hidden="true">
-                    <img
-                      src="/brand/eco-live-mark-white.svg"
-                      alt=""
-                      width={96}
-                      height={96}
-                    />
-                  </div>
-                  <div className="media-card-cover-top">
-                    {ch.isLiveNow ? (
-                      <span className="badge badge-live">
-                        <span className="live-dot" aria-hidden="true" />
-                        LIVE
-                      </span>
-                    ) : (
-                      <span className="badge badge-replay">
-                        <Radio size={13} aria-hidden="true" />
-                        AutoDJ
-                      </span>
-                    )}
-
-                    {user && (
-                      <button
-                        type="button"
-                        className="icon-fav-btn"
-                        aria-pressed={ch.isFollowed}
-                        aria-label={
-                          ch.isFollowed
-                            ? `Ne plus suivre ${ch.name}`
-                            : `Suivre ${ch.name}`
-                        }
-                        onClick={() => toggleFollow(ch.slug)}
-                      >
-                        <Heart
-                          size={18}
-                          fill={ch.isFollowed ? "#FFFFFF" : "none"}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="media-card-cover-bottom">
-                    <span className="badge badge-duration">{ch.category}</span>
-                  </div>
+        <div className="schedule-strip">
+          {DAILY_SCHEDULE_BLOCKS.map((slot) => (
+            <article
+              key={slot.id}
+              className={`schedule-slot ${slot.status === "now" ? "is-now" : ""}`}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                <span className={`badge ${slot.status === "now" ? "badge-live" : "badge-new"}`}>
+                  {slot.status === "now" && <span className="live-dot" aria-hidden="true" />}
+                  {slot.statusLabel}
+                </span>
+                <span className="caption" style={{ fontWeight: 600 }}>
+                  {slot.timeRange}
+                </span>
+              </div>
+              <h3 style={{ margin: "0.25rem 0 0" }}>{slot.title}</h3>
+              <p className="muted" style={{ margin: 0, fontSize: "0.95rem" }}>
+                {slot.host}
+              </p>
+              {slot.progressPct !== undefined && (
+                <div className="schedule-progress-track" aria-hidden="true">
+                  <div
+                    className="schedule-progress-fill"
+                    style={{ inlineSize: `${slot.progressPct}%` }}
+                  />
                 </div>
-
-                <div className="media-card-body">
-                  <h3 style={{ margin: 0 }}>
-                    <Link
-                      href={`/channels/${ch.slug}`}
-                      style={{ color: "inherit", textDecoration: "none" }}
-                    >
-                      {ch.name}
-                    </Link>
-                  </h3>
-                  <p className="muted" style={{ margin: 0 }}>
-                    {ch.description || "L'actualité et la musique en direct."}
-                  </p>
-                  <div className="media-card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-full"
-                      onClick={() =>
-                        playLive({
-                          id: ch.id,
-                          channelName: ch.name,
-                          channelSlug: ch.slug,
-                          streamUrl: ch.streamUrl,
-                        })
-                      }
-                    >
-                      <Play size={16} fill="currentColor" aria-hidden="true" />
-                      Écouter le direct
-                    </button>
-                    <Link
-                      href={`/channels/${ch.slug}`}
-                      className="btn btn-secondary btn-full"
-                    >
-                      Voir la chaîne et ses replays
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+              )}
+            </article>
+          ))}
+        </div>
       </section>
 
-      {/* Recent Replays */}
-      <section id="replays">
+      {/* 3. Recent Replays */}
+      <section style={{ marginBlockEnd: "3rem" }} aria-labelledby="replays-heading">
         <div className="section-header">
           <div className="section-title-accent">
             <span className="section-bar" aria-hidden="true" />
-            <h2 style={{ margin: 0 }}>Émissions &amp; Replays récents</h2>
+            <h2 id="replays-heading" style={{ margin: 0 }}>
+              Derniers replays
+            </h2>
           </div>
-          <span className="caption">
-            Qualité Standard (128 kbps) ou Éco (64 kbps)
-          </span>
+          <Link href="/replays" className="btn btn-ghost" style={{ minBlockSize: 40, padding: "0.35rem 0.75rem" }}>
+            Voir tous les replays
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
 
         {loading ? (
-          <p className="muted">Chargement des émissions…</p>
-        ) : filteredEpisodes.length === 0 ? (
+          <p className="muted">Chargement des replays…</p>
+        ) : episodes.length === 0 ? (
           <div className="card">
             <p className="muted" style={{ margin: 0 }}>
               Aucun replay publié pour le moment.
@@ -383,93 +261,75 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid-cards">
-            {filteredEpisodes.map((ep, idx) => (
-              <article key={ep.id} className="media-card">
-                <div className="media-card-cover replay-cover">
-                  <div className="media-card-wave" aria-hidden="true">
-                    <Headphones size={84} color="#FFFFFF" />
-                  </div>
-                  <div className="media-card-cover-top">
-                    <span className="badge badge-replay">
-                      <Play size={12} fill="#F11717" color="#F11717" aria-hidden="true" />
-                      Replay
-                    </span>
-                    {idx === 0 && <span className="badge badge-new">Nouveau</span>}
-                  </div>
-                  <div className="media-card-cover-bottom">
-                    <span className="badge badge-duration">
-                      {formatDuration(ep.durationSec)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="media-card-body">
-                  <div className="caption" style={{ fontWeight: 600 }}>
-                    {ep.channelName}
-                    {ep.showTitle ? ` · ${ep.showTitle}` : ""}
-                  </div>
-                  <h3 style={{ margin: 0 }}>{ep.title}</h3>
-                  <p className="muted" style={{ margin: 0 }}>
-                    {ep.description || "Émission disponible à la réécoute."}
-                  </p>
-                  <div className="media-card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ flex: "1 1 10rem" }}
-                      onClick={() =>
-                        playEpisode({
-                          id: ep.id,
-                          title: ep.title,
-                          channelName: ep.channelName,
-                          channelSlug: ep.channelSlug,
-                          quality: "128k",
-                        })
-                      }
-                    >
-                      <Play size={16} fill="currentColor" aria-hidden="true" />
-                      Écouter le replay
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() =>
-                        playEpisode({
-                          id: ep.id,
-                          title: ep.title,
-                          channelName: ep.channelName,
-                          channelSlug: ep.channelSlug,
-                          quality: "64k",
-                        })
-                      }
-                    >
-                      Éco 64k
-                    </button>
-                  </div>
-                </div>
-              </article>
+            {episodes.slice(0, 3).map((ep, idx) => (
+              <ReplayCard key={ep.id} episode={ep} isNew={idx === 0} />
             ))}
           </div>
         )}
       </section>
 
-      {/* Creator CTA Band */}
-      <section className="promo-band" aria-label="Créer votre chaîne webradio">
+      {/* 4. Flagship Shows */}
+      {station && station.shows.length > 0 && (
+        <section style={{ marginBlockEnd: "3rem" }} aria-labelledby="shows-heading">
+          <div className="section-header">
+            <div className="section-title-accent">
+              <span className="section-bar" aria-hidden="true" />
+              <h2 id="shows-heading" style={{ margin: 0 }}>
+                Nos émissions phares
+              </h2>
+            </div>
+            <Link href="/emissions" className="btn btn-ghost" style={{ minBlockSize: 40, padding: "0.35rem 0.75rem" }}>
+              Explorer les émissions
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
+
+          <div className="grid-cards">
+            {station.shows.map((s) => (
+              <article key={s.id} className="card" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                <div>
+                  <span className="badge badge-new">{s.category}</span>
+                </div>
+                <h3 style={{ margin: 0 }}>{s.title}</h3>
+                <p className="muted" style={{ margin: 0, flex: 1 }}>
+                  {s.description}
+                </p>
+                <div style={{ paddingBlockStart: "0.35rem" }}>
+                  <Link href="/replays" className="btn btn-secondary">
+                    Écouter les épisodes
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 5. Listener Community Strip */}
+      <section className="promo-band" aria-label="Compte auditeur eco-live">
         <div>
           <span className="badge badge-new" style={{ marginBlockEnd: "0.5rem" }}>
-            Pour les créateurs &amp; radios
+            Espace auditeur gratuit
           </span>
-          <h2 style={{ margin: "0 0 0.4rem" }}>Lancez votre propre chaîne sur eco-live</h2>
+          <h2 style={{ margin: "0 0 0.4rem" }}>
+            Écoutez sans limites avec votre compte eco-live
+          </h2>
           <p className="muted" style={{ margin: 0 }}>
-            AutoDJ 24/7, prise d’antenne en direct, replays automatiques et forfaits payables par Mobile Money ou carte via SasPay.
+            Reprenez vos replays exactement où vous les avez laissés, suivez vos émissions favorites et installez eco-live sur votre écran d’accueil.
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <Link href="/plans" className="btn btn-primary">
-            Découvrir les forfaits
-          </Link>
-          <Link href="/studio" className="btn btn-secondary">
-            Ouvrir l’Espace Chaîne
+          {user ? (
+            <Link href="/replays" className="btn btn-primary">
+              Parcourir les replays
+            </Link>
+          ) : (
+            <Link href="/register" className="btn btn-primary">
+              Créer mon compte gratuit
+            </Link>
+          )}
+          <Link href="/a-propos" className="btn btn-secondary">
+            Découvrir eco-live
           </Link>
         </div>
       </section>

@@ -1,5 +1,5 @@
-const CACHE_NAME = "ecolive-shell-v1";
-const APP_SHELL = ["/", "/login", "/register", "/plans"];
+const CACHE_NAME = "ecolive-shell-v2";
+const APP_SHELL = ["/", "/direct", "/emissions", "/replays", "/a-propos", "/login", "/register"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

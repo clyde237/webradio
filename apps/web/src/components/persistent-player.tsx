@@ -74,7 +74,10 @@ export function PersistentPlayer() {
                   )}
                 </div>
                 <div className="caption">
-                  <Link href={`/channels/${track.channelSlug}`} style={{ color: "inherit", textDecoration: "none" }}>
+                  <Link
+                    href={track.kind === "live" ? "/direct" : "/replays"}
+                    style={{ color: "inherit", textDecoration: "none" }}
+                  >
                     {track.channelName}
                   </Link>
                 </div>

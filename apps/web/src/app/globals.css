@@ -335,12 +335,18 @@ p {
 
 .grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(18.5rem, 1fr));
+  gap: 1.25rem;
+}
+
+.grid-cards-2col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
   gap: 1.25rem;
 }
 
 /* =========================================
-   Hero Banner (Page 5 eco-live style)
+   Hero Banner (Single-Station Live Spread)
    ========================================= */
 .hero-banner {
   position: relative;
@@ -348,18 +354,18 @@ p {
   border-radius: var(--radius-hero);
   background: linear-gradient(125deg, #F11717 0%, #D40F0F 58%, #A80A0A 100%);
   color: var(--white);
-  padding: clamp(1.75rem, 3.5vw, 3.25rem);
-  margin-block-end: 2.25rem;
+  padding: clamp(1.75rem, 3.5vw, 3rem);
+  margin-block-end: 2rem;
   box-shadow: 0 18px 40px rgb(241 23 23 / 0.22);
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.5rem;
+  gap: 1.75rem;
   align-items: center;
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 54rem) {
   .hero-banner {
-    grid-template-columns: 1.45fr 0.75fr;
+    grid-template-columns: 1.3fr 0.95fr;
   }
 }
 
@@ -385,6 +391,30 @@ p {
   align-items: center;
   justify-content: center;
   position: relative;
+  z-index: 2;
+}
+
+.hero-onair-card {
+  inline-size: 100%;
+  background: var(--white);
+  color: var(--charcoal);
+  border-radius: var(--radius-card);
+  padding: 1.35rem;
+  box-shadow: 0 14px 32px rgb(21 21 21 / 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.hero-onair-card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.hero-onair-card p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin: 0;
 }
 
 .hero-watermark {
@@ -398,6 +428,113 @@ p {
   inset: 0;
   pointer-events: none;
   opacity: 0.16;
+}
+
+/* =========================================
+   Schedule Timeline Strip (Now / Next)
+   ========================================= */
+.schedule-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-block-end: 2.5rem;
+}
+
+.schedule-slot {
+  background: var(--gray-light);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.schedule-slot.is-now {
+  background: var(--white);
+  border: 1.5px solid var(--red-live);
+  box-shadow: var(--shadow-card);
+}
+
+.schedule-progress-track {
+  inline-size: 100%;
+  block-size: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--rose-soft);
+  overflow: hidden;
+  margin-block-start: 0.35rem;
+}
+
+.schedule-progress-fill {
+  block-size: 100%;
+  background: var(--red-live);
+  border-radius: var(--radius-pill);
+}
+
+/* =========================================
+   Footer (Multipage Site)
+   ========================================= */
+.site-footer {
+  background: var(--gray-light);
+  border-block-start: 1px solid var(--border-subtle);
+  margin-block-start: 2rem;
+}
+
+.footer-inner {
+  max-inline-size: 76rem;
+  margin-inline: auto;
+  padding: 2rem 1.25rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem;
+}
+
+.footer-heading {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-block: 0 0.65rem;
+  color: var(--charcoal);
+}
+
+.footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.95rem;
+}
+
+.footer-links a:hover {
+  color: var(--red-live-ink);
+  text-decoration: underline;
+}
+
+.footer-bottom {
+  max-inline-size: 76rem;
+  margin-inline: auto;
+  padding: 1rem 1.25rem 1.75rem;
+  border-block-start: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+:target {
+  scroll-margin-top: 5.5rem;
 }
 
 /* =========================================

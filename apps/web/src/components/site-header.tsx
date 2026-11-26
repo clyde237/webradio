@@ -14,14 +14,6 @@ export function SiteHeader() {
   const menuRef = useRef<HTMLUListElement | null>(null);
   const [isWide, setIsWide] = useState(true);
 
-  // Conditionally load popover polyfill only if missing (navbar guide)
-  useEffect(() => {
-    if (typeof HTMLElement !== "undefined" && !Object.hasOwn(HTMLElement.prototype, "popover")) {
-      // Fallback handled cleanly by CSS; native Popover is Baseline 2025
-    }
-  }, []);
-
-  // Measure inline row vs collapsed popover using ResizeObserver (navbar guide)
   useEffect(() => {
     const header = headerRef.current;
     const inner = innerRef.current;
@@ -78,8 +70,8 @@ export function SiteHeader() {
             src="/brand/eco-live-logo.png"
             alt="eco-live"
             className="brand-logo-img"
-            width={44}
-            height={44}
+            width={54}
+            height={54}
           />
         </Link>
 
@@ -114,46 +106,42 @@ export function SiteHeader() {
             </li>
             <li>
               <Link
-                href="/#radios"
+                href="/emissions"
                 className="nav-link"
-                aria-current={pathname.startsWith("/channels") ? "page" : undefined}
+                aria-current={pathname === "/emissions" ? "page" : undefined}
               >
-                Radios
-              </Link>
-            </li>
-            <li>
-              <Link href="/#replays" className="nav-link">
-                Émissions &amp; Replays
+                Émissions
               </Link>
             </li>
             <li>
               <Link
-                href="/plans"
+                href="/replays"
                 className="nav-link"
-                aria-current={pathname === "/plans" ? "page" : undefined}
+                aria-current={pathname === "/replays" ? "page" : undefined}
               >
-                Forfaits
+                Replays
               </Link>
             </li>
             <li>
               <Link
-                href="/studio"
+                href="/a-propos"
                 className="nav-link"
-                aria-current={pathname === "/studio" ? "page" : undefined}
+                aria-current={pathname === "/a-propos" ? "page" : undefined}
               >
-                Espace Chaîne
+                À propos
               </Link>
             </li>
 
             <li>
               <Link
-                href="/channels/demo-fm"
+                href="/direct"
                 className="badge badge-live"
-                style={{ textDecoration: "none", padding: "0.45rem 0.85rem" }}
+                aria-current={pathname === "/direct" ? "page" : undefined}
+                style={{ textDecoration: "none", padding: "0.45rem 0.9rem" }}
               >
                 <span className="live-dot" aria-hidden="true" />
                 <Radio size={14} aria-hidden="true" />
-                Live
+                Direct
               </Link>
             </li>
 

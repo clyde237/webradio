@@ -8,6 +8,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { PlayerProvider } from "@/context/player-context";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { PersistentPlayer } from "@/components/persistent-player";
 import { SwRegister } from "@/components/sw-register";
 
@@ -43,6 +44,7 @@ export default function RootLayout({
               <main id="main-content" className="container">
                 {children}
               </main>
+              <SiteFooter />
               <PersistentPlayer />
             </div>
           </PlayerProvider>
